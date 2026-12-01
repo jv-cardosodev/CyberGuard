@@ -46,200 +46,318 @@ class CyberGuard:
         self.root.after(100, self.process_events)
         self.root.protocol("WM_DELETE_WINDOW", self.close_app)
 
-    # ---------------- INTERFACE ----------------
+
+    # ---------------- INTERFACE FUTURISTA ----------------
 
     def setup_style(self):
-        style = ttk.Style()
-        style.theme_use("clam")
-
-        style.configure(
-            "TNotebook",
-            background=BG,
-            borderwidth=0
-        )
-        style.configure(
-            "TNotebook.Tab",
-            background=PANEL,
-            foreground=TEXT,
-            padding=(18, 12),
-            font=("Segoe UI", 10, "bold")
-        )
-        style.map(
-            "TNotebook.Tab",
-            background=[("selected", ACCENT)],
-            foreground=[("selected", "#07111F")]
-        )
+        self.root.configure(bg=BG)
 
     def build_interface(self):
-        header = tk.Frame(self.root, bg=BG)
-        header.pack(fill="x", padx=25, pady=(20, 12))
+        global BG, PANEL, CARD, ACCENT, TEXT, MUTED, GREEN, RED
+
+        BG = "#050505"
+        PANEL = "#0B0D10"
+        CARD = "#101418"
+        ACCENT = "#00E5FF"
+        TEXT = "#F1F7FA"
+        MUTED = "#82939B"
+        GREEN = "#00E6A0"
+        RED = "#FF5263"
+
+        self.root.geometry("1280x800")
+        self.root.minsize(1050, 680)
+        self.root.configure(bg=BG)
+
+        self.nav_buttons = {}
+        self.pages = {}
+
+        shell = tk.Frame(self.root, bg=BG)
+        shell.pack(fill="both", expand=True)
+
+        sidebar = tk.Frame(shell, bg="#080A0C", width=225)
+        sidebar.pack(side="left", fill="y")
+        sidebar.pack_propagate(False)
+
+        logo = tk.Frame(sidebar, bg="#080A0C")
+        logo.pack(fill="x", padx=20, pady=(28, 35))
 
         tk.Label(
-            header,
-            text=APP_NAME.upper(),
-            font=("Segoe UI", 27, "bold"),
-            fg=ACCENT,
-            bg=BG
-        ).pack(side="left")
+            logo, text="⬡", bg="#080A0C", fg=ACCENT,
+            font=("Segoe UI", 30, "bold")
+        ).pack(anchor="w")
+
+        tk.Label(
+            logo, text="CYBERGUARD", bg="#080A0C",
+            fg=TEXT, font=("Segoe UI", 17, "bold")
+        ).pack(anchor="w")
+
+        tk.Label(
+            logo, text="ADVANCED SECURITY SYSTEM",
+            bg="#080A0C", fg=MUTED,
+            font=("Segoe UI", 7, "bold")
+        ).pack(anchor="w", pady=(3, 0))
+
+        tk.Label(
+            sidebar, text="MENU PRINCIPAL",
+            bg="#080A0C", fg="#52636B",
+            font=("Segoe UI", 8, "bold")
+        ).pack(anchor="w", padx=20, pady=(0, 12))
+
+        self.create_nav_button(sidebar, "◈  Visão geral", "dashboard")
+        self.create_nav_button(sidebar, "⌘  Ferramentas", "tools")
+        self.create_nav_button(sidebar, "▤  Relatórios", "reports")
+
+        tk.Frame(sidebar, bg="#1A252B", height=1).pack(
+            fill="x", padx=18, pady=22
+        )
+
+        tk.Label(
+            sidebar, text="SISTEMA OPERACIONAL",
+            bg="#080A0C", fg="#52636B",
+            font=("Segoe UI", 8, "bold")
+        ).pack(anchor="w", padx=20)
+
+        tk.Label(
+            sidebar, text="●  SISTEMA PRONTO",
+            bg="#080A0C", fg=GREEN,
+            font=("Segoe UI", 9, "bold")
+        ).pack(anchor="w", padx=20, pady=12)
+
+        tk.Label(
+            sidebar, text=f"CYBERGUARD  |  v{VERSION}",
+            bg="#080A0C", fg="#52636B",
+            font=("Segoe UI", 8)
+        ).pack(side="bottom", pady=20)
+
+        main = tk.Frame(shell, bg=BG)
+        main.pack(side="left", fill="both", expand=True)
+
+        topbar = tk.Frame(
+            main, bg="#090C0F", height=65,
+            highlightbackground="#18252B", highlightthickness=1
+        )
+        topbar.pack(fill="x")
+        topbar.pack_propagate(False)
+
+        tk.Label(
+            topbar, text="SECURITY OPERATIONS CENTER",
+            bg="#090C0F", fg=MUTED,
+            font=("Segoe UI", 9, "bold")
+        ).pack(side="left", padx=25)
 
         self.status = tk.Label(
-            header,
-            text="● ONLINE",
-            font=("Segoe UI", 10, "bold"),
-            fg=GREEN,
-            bg=BG
+            topbar, text="● ONLINE",
+            bg="#090C0F", fg=GREEN,
+            font=("Segoe UI", 9, "bold")
         )
-        self.status.pack(side="right", pady=12)
+        self.status.pack(side="right", padx=25)
 
-        notebook = ttk.Notebook(self.root)
-        notebook.pack(fill="both", expand=True, padx=25, pady=8)
+        self.page_container = tk.Frame(main, bg=BG)
+        self.page_container.pack(fill="both", expand=True, padx=25, pady=22)
 
-        self.dashboard = tk.Frame(notebook, bg=BG)
-        self.tools = tk.Frame(notebook, bg=BG)
-        self.reports = tk.Frame(notebook, bg=BG)
+        self.dashboard = tk.Frame(self.page_container, bg=BG)
+        self.tools = tk.Frame(self.page_container, bg=BG)
+        self.reports = tk.Frame(self.page_container, bg=BG)
 
-        notebook.add(self.dashboard, text="  DASHBOARD  ")
-        notebook.add(self.tools, text="  FERRAMENTAS  ")
-        notebook.add(self.reports, text="  RELATÓRIOS  ")
+        self.pages = {
+            "dashboard": self.dashboard,
+            "tools": self.tools,
+            "reports": self.reports
+        }
 
         self.build_dashboard()
         self.build_tools()
         self.build_reports()
 
+        self.show_page("dashboard")
+        self.run_network_info()
+
+    def create_nav_button(self, parent, label, page):
+        button = tk.Button(
+            parent, text=label, anchor="w",
+            command=lambda: self.show_page(page),
+            bg="#080A0C", fg=MUTED,
+            activebackground="#10242A",
+            activeforeground=ACCENT,
+            relief="flat", bd=0,
+            padx=18, pady=14,
+            font=("Segoe UI", 10, "bold"),
+            cursor="hand2"
+        )
+        button.pack(fill="x", padx=12, pady=3)
+        self.nav_buttons[page] = button
+
+    def show_page(self, page):
+        for frame in self.pages.values():
+            frame.pack_forget()
+
+        self.pages[page].pack(fill="both", expand=True)
+
+        for name, button in self.nav_buttons.items():
+            if name == page:
+                button.configure(bg="#10242A", fg=ACCENT)
+            else:
+                button.configure(bg="#080A0C", fg=MUTED)
+
+    def section_title(self, parent, title, subtitle):
         tk.Label(
-            self.root,
-            text=f"CYBERGUARD | VERSÃO {VERSION}",
-            bg=BG,
-            fg=MUTED,
-            font=("Segoe UI", 8)
-        ).pack(pady=10)
+            parent, text=title,
+            bg=BG, fg=TEXT,
+            font=("Segoe UI", 23, "bold")
+        ).pack(anchor="w")
+
+        tk.Label(
+            parent, text=subtitle,
+            bg=BG, fg=MUTED,
+            font=("Segoe UI", 9)
+        ).pack(anchor="w", pady=(5, 20))
 
     def card(self, parent, title, value, color=ACCENT):
-        frame = tk.Frame(parent, bg=CARD, padx=18, pady=16)
+        frame = tk.Frame(
+            parent, bg=CARD,
+            highlightbackground="#1B3038",
+            highlightthickness=1,
+            padx=18, pady=18
+        )
 
         tk.Label(
-            frame,
-            text=title.upper(),
-            bg=CARD,
-            fg=MUTED,
-            font=("Segoe UI", 9, "bold")
+            frame, text=title.upper(),
+            bg=CARD, fg=MUTED,
+            font=("Segoe UI", 8, "bold")
         ).pack(anchor="w")
 
         number = tk.Label(
-            frame,
-            text=value,
-            bg=CARD,
-            fg=color,
-            font=("Segoe UI", 20, "bold")
+            frame, text=value,
+            bg=CARD, fg=color,
+            font=("Segoe UI", 18, "bold")
         )
-        number.pack(anchor="w", pady=(8, 0))
+        number.pack(anchor="w", pady=(12, 0))
 
         return frame, number
 
     def build_dashboard(self):
-        tk.Label(
+        self.section_title(
             self.dashboard,
-            text="Painel de controle",
-            bg=BG,
-            fg=TEXT,
-            font=("Segoe UI", 20, "bold")
-        ).pack(anchor="w", padx=20, pady=(20, 5))
-
-        tk.Label(
-            self.dashboard,
-            text="Resumo do computador e das atividades de diagnóstico.",
-            bg=BG,
-            fg=MUTED
-        ).pack(anchor="w", padx=20)
+            "Visão geral",
+            "MONITORAMENTO E DIAGNÓSTICO DE REDE"
+        )
 
         cards = tk.Frame(self.dashboard, bg=BG)
-        cards.pack(fill="x", padx=14, pady=22)
+        cards.pack(fill="x", pady=(0, 20))
+        cards.columnconfigure((0, 1, 2), weight=1)
 
-        c1, self.ip_label = self.card(cards, "IP local", "Consultando...")
-        c2, self.os_label = self.card(
-            cards, "Sistema operacional", platform.system()
-        )
-        c3, self.count_label = self.card(
-            cards, "Registros", "0", GREEN
-        )
+        definitions = [
+            ("IP LOCAL", "Consultando...", ACCENT),
+            ("SISTEMA", platform.system(), "#A78BFA"),
+            ("REGISTROS", "0", GREEN)
+        ]
 
-        for item in (c1, c2, c3):
-            item.pack(side="left", fill="both", expand=True, padx=6)
+        self.ip_label = None
+        self.os_label = None
+        self.count_label = None
+
+        for index, (title, value, color) in enumerate(definitions):
+            frame, number = self.card(cards, title, value, color)
+            frame.grid(row=0, column=index, sticky="nsew", padx=6)
+            if index == 0:
+                self.ip_label = number
+            elif index == 1:
+                self.os_label = number
+            else:
+                self.count_label = number
+
+        action = tk.Frame(
+            self.dashboard, bg=PANEL,
+            highlightbackground="#1B3038",
+            highlightthickness=1, padx=18, pady=15
+        )
+        action.pack(fill="x", pady=(0, 20))
+
+        tk.Label(
+            action, text="DIAGNÓSTICO DE REDE",
+            bg=PANEL, fg=TEXT,
+            font=("Segoe UI", 10, "bold")
+        ).pack(side="left")
 
         tk.Button(
-            self.dashboard,
-            text="ATUALIZAR INFORMAÇÕES DE REDE",
+            action, text="ATUALIZAR REDE",
             command=self.run_network_info,
-            bg=ACCENT,
-            fg="#07111F",
-            relief="flat",
-            padx=15,
-            pady=10,
-            font=("Segoe UI", 9, "bold"),
+            bg="#00CFE8", fg="#001014",
+            activebackground=ACCENT,
+            relief="flat", padx=16, pady=9,
+            font=("Segoe UI", 8, "bold"),
             cursor="hand2"
-        ).pack(anchor="w", padx=20)
+        ).pack(side="right")
 
         tk.Label(
-            self.dashboard,
-            text="ATIVIDADE RECENTE",
-            bg=BG,
-            fg=ACCENT,
+            self.dashboard, text="LIVE ACTIVITY",
+            bg=BG, fg=ACCENT,
             font=("Segoe UI", 10, "bold")
-        ).pack(anchor="w", padx=20, pady=(18, 5))
+        ).pack(anchor="w", pady=(0, 10))
+
+        activity = tk.Frame(
+            self.dashboard, bg=PANEL,
+            highlightbackground="#1B3038",
+            highlightthickness=1
+        )
+        activity.pack(fill="both", expand=True)
+
+        scrollbar = tk.Scrollbar(activity)
+        scrollbar.pack(side="right", fill="y")
 
         self.dashboard_log = tk.Text(
-            self.dashboard,
-            bg=PANEL,
-            fg=TEXT,
+            activity, bg=PANEL, fg="#B8CBD2",
+            insertbackground=ACCENT,
             font=("Consolas", 9),
-            relief="flat",
-            padx=12,
-            pady=12,
-            wrap="word",
-            state="disabled"
+            relief="flat", padx=16, pady=14,
+            wrap="word", state="disabled",
+            yscrollcommand=scrollbar.set
         )
-        self.dashboard_log.pack(
-            fill="both", expand=True, padx=20, pady=8
-        )
-
-        self.run_network_info()
+        self.dashboard_log.pack(fill="both", expand=True)
+        scrollbar.configure(command=self.dashboard_log.yview)
 
     def build_tools(self):
-        tk.Label(
+        self.section_title(
             self.tools,
-            text="Diagnóstico de rede",
-            bg=BG,
-            fg=TEXT,
-            font=("Segoe UI", 20, "bold")
-        ).pack(anchor="w", padx=20, pady=(20, 5))
+            "Ferramentas",
+            "DIAGNÓSTICO TÉCNICO E ANÁLISE DE REDE"
+        )
+
+        form = tk.Frame(
+            self.tools, bg=CARD,
+            highlightbackground="#1B3038",
+            highlightthickness=1, padx=18, pady=18
+        )
+        form.pack(fill="x", pady=(0, 18))
 
         tk.Label(
-            self.tools,
-            text="Use somente destinos nos quais você tem autorização.",
-            bg=BG,
-            fg=MUTED
-        ).pack(anchor="w", padx=20)
-
-        form = tk.Frame(self.tools, bg=CARD, padx=18, pady=16)
-        form.pack(fill="x", padx=20, pady=18)
-
-        tk.Label(
-            form,
-            text="IP OU DOMÍNIO",
-            bg=CARD,
-            fg=ACCENT,
-            font=("Segoe UI", 9, "bold")
+            form, text="ENDEREÇO IP OU DOMÍNIO",
+            bg=CARD, fg=ACCENT,
+            font=("Segoe UI", 8, "bold")
         ).pack(anchor="w")
 
         self.target = tk.Entry(
-            form,
-            bg=BG,
-            fg=TEXT,
-            insertbackground=TEXT,
-            font=("Segoe UI", 12),
+            form, bg="#050708", fg=TEXT,
+            insertbackground=ACCENT,
+            font=("Segoe UI", 11),
             relief="flat"
         )
-        self.target.pack(fill="x", pady=10, ipady=9)
+        self.target.pack(fill="x", pady=10, ipady=10)
+
+        tk.Label(
+            form, text="PORTA TCP",
+            bg=CARD, fg=MUTED,
+            font=("Segoe UI", 8, "bold")
+        ).pack(anchor="w")
+
+        self.port = tk.Entry(
+            form, bg="#050708", fg=TEXT,
+            insertbackground=ACCENT,
+            font=("Segoe UI", 10),
+            relief="flat"
+        )
+        self.port.insert(0, "443")
+        self.port.pack(fill="x", pady=(6, 14), ipady=8)
 
         buttons = tk.Frame(form, bg=CARD)
         buttons.pack(fill="x")
@@ -252,102 +370,81 @@ class CyberGuard:
             ("PORTA TCP", self.run_port)
         ]
 
-        for name, command in actions:
+        for label, command in actions:
             tk.Button(
-                buttons,
-                text=name,
-                command=command,
-                bg=ACCENT,
-                fg="#07111F",
-                activebackground="#5CD9EA",
-                relief="flat",
+                buttons, text=label, command=command,
+                bg="#10242A", fg=ACCENT,
+                activebackground="#17404A",
+                activeforeground=TEXT,
+                relief="flat", padx=12, pady=10,
                 font=("Segoe UI", 8, "bold"),
-                padx=11,
-                pady=10,
                 cursor="hand2"
-            ).pack(side="left", padx=3, pady=5)
+            ).pack(side="left", padx=(0, 7), pady=4)
 
         tk.Label(
-            form,
-            text="PORTA TCP",
-            bg=CARD,
-            fg=MUTED,
+            self.tools, text="RESULTADO DA OPERAÇÃO",
+            bg=BG, fg=ACCENT,
             font=("Segoe UI", 9, "bold")
-        ).pack(anchor="w", pady=(12, 5))
+        ).pack(anchor="w", pady=(0, 8))
 
-        self.port = tk.Entry(
-            form,
-            bg=BG,
-            fg=TEXT,
-            insertbackground=TEXT,
-            font=("Segoe UI", 11),
-            relief="flat"
+        output_frame = tk.Frame(
+            self.tools, bg=PANEL,
+            highlightbackground="#1B3038",
+            highlightthickness=1
         )
-        self.port.insert(0, "443")
-        self.port.pack(fill="x", ipady=7)
+        output_frame.pack(fill="both", expand=True)
 
-        tk.Label(
-            self.tools,
-            text="RESULTADO",
-            bg=BG,
-            fg=ACCENT,
-            font=("Segoe UI", 10, "bold")
-        ).pack(anchor="w", padx=20)
+        output_scroll = tk.Scrollbar(output_frame)
+        output_scroll.pack(side="right", fill="y")
 
         self.output = tk.Text(
-            self.tools,
-            bg=PANEL,
-            fg=TEXT,
-            font=("Consolas", 10),
-            relief="flat",
-            padx=14,
-            pady=14,
-            wrap="word",
-            state="disabled"
+            output_frame, bg=PANEL, fg=TEXT,
+            insertbackground=ACCENT,
+            font=("Consolas", 9),
+            relief="flat", padx=14, pady=14,
+            wrap="word", state="disabled",
+            yscrollcommand=output_scroll.set
         )
-        self.output.pack(
-            fill="both", expand=True, padx=20, pady=8
-        )
+        self.output.pack(fill="both", expand=True)
+        output_scroll.configure(command=self.output.yview)
 
     def build_reports(self):
-        tk.Label(
+        self.section_title(
             self.reports,
-            text="Relatórios",
-            bg=BG,
-            fg=TEXT,
-            font=("Segoe UI", 20, "bold")
-        ).pack(anchor="w", padx=20, pady=(20, 5))
+            "Relatórios",
+            "HISTÓRICO DE ATIVIDADES DO CYBERGUARD"
+        )
 
-        tk.Label(
-            self.reports,
-            text="Histórico de atividades do CyberGuard.",
-            bg=BG,
-            fg=MUTED
-        ).pack(anchor="w", padx=20)
+        panel = tk.Frame(
+            self.reports, bg=PANEL,
+            highlightbackground="#1B3038",
+            highlightthickness=1
+        )
+        panel.pack(fill="both", expand=True, pady=(0, 15))
+
+        scrollbar = tk.Scrollbar(panel)
+        scrollbar.pack(side="right", fill="y")
 
         self.report_list = tk.Listbox(
-            self.reports,
-            bg=PANEL,
-            fg=TEXT,
-            selectbackground=ACCENT,
-            font=("Segoe UI", 9),
-            relief="flat"
+            panel, bg=PANEL, fg=TEXT,
+            selectbackground="#12404A",
+            selectforeground=ACCENT,
+            font=("Consolas", 9),
+            relief="flat", bd=0,
+            yscrollcommand=scrollbar.set
         )
-        self.report_list.pack(
-            fill="both", expand=True, padx=20, pady=15
-        )
+        self.report_list.pack(fill="both", expand=True, padx=10, pady=10)
+        scrollbar.configure(command=self.report_list.yview)
 
         tk.Button(
-            self.reports,
-            text="EXPORTAR RELATÓRIO TXT",
+            self.reports, text="EXPORTAR RELATÓRIO TXT",
             command=self.export_report,
-            bg=ACCENT,
-            fg="#07111F",
-            relief="flat",
+            bg="#00CFE8", fg="#001014",
+            activebackground=ACCENT,
+            relief="flat", padx=18, pady=12,
             font=("Segoe UI", 9, "bold"),
-            padx=18,
-            pady=12
-        ).pack(anchor="w", padx=20, pady=(0, 20))
+            cursor="hand2"
+        ).pack(anchor="w")
 
     # ---------------- EVENTOS E THREADS ----------------
 
